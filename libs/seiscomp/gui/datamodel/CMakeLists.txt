@@ -19,6 +19,7 @@ SET(GUI_DATAMODEL_SOURCES
 	pickersettings.cpp
 	amplitudeview.cpp
 	selectioncriteriadialog.cpp
+	spectraldiagnosticsview.cpp
 	stationsymbol.cpp
 	inventorylistview.cpp
 	tensorsymbol.cpp
@@ -56,6 +57,7 @@ SET(GUI_DATAMODEL_MOC_HEADERS
 	pickersettings.h
 	amplitudeview.h
 	selectioncriteriadialog.h
+	spectraldiagnosticsview.h
 	inventorylistview.h
 	calculateamplitudes.h
 	selectstation.h
