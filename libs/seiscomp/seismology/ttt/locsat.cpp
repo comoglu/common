@@ -18,6 +18,8 @@
  ***************************************************************************/
 
 
+#define SEISCOMP_COMPONENT LOCSAT
+
 #include <math.h>
 #include <filesystem>
 #include <iostream>
@@ -25,6 +27,7 @@
 #include <cstring>
 
 #include <seiscomp/core/strings.h>
+#include <seiscomp/logging/log.h>
 #include <seiscomp/system/environment.h>
 #include <seiscomp/math/geo.h>
 
@@ -75,6 +78,49 @@ inline void checkDepth(double depth) {
 			)
 		);
 	}
+}
+
+
+// Returns the table file name of a phase as read by sc_locsat_rdtttab. The
+// phases pP, sS and PKiKP are read from files with a trailing underscore to
+// avoid clashes with PP, SS and PKIKP on case-insensitive filesystems.
+string tableFileName(const string &prefix, const char *phase) {
+	string filename = prefix + "." + phase;
+	if ( !strcmp(phase, "pP") || !strcmp(phase, "sS") || !strcmp(phase, "PKiKP") ) {
+		filename += "_";
+	}
+	return filename;
+}
+
+
+// Logs the loaded phases and warns about tables which are present but not
+// read because of a wrong file name, e.g. "iasp91.pP" instead of "iasp91.pP_".
+void checkTables(const LOCSAT_TTT &ttt, const string &prefix) {
+	string loaded;
+
+	for ( int i = 0; i < ttt.num_phases; ++i ) {
+		if ( ttt.ntbd[i] > 0 ) {
+			if ( !loaded.empty() ) {
+				loaded += " ";
+			}
+			loaded += ttt.phases[i];
+			continue;
+		}
+
+		string expected = tableFileName(prefix, ttt.phases[i]);
+		string alternative = expected.back() == '_' ?
+		                     expected.substr(0, expected.size() - 1) :
+		                     expected + "_";
+
+		error_code ec;
+		if ( fs::exists(alternative, ec) && !fs::exists(expected, ec) ) {
+			SEISCOMP_WARNING("LOCSAT: ignoring table %s, phase %s is read from %s",
+			                 alternative.c_str(), ttt.phases[i], expected.c_str());
+		}
+	}
+
+	SEISCOMP_DEBUG("LOCSAT: loaded phases from %s: %s",
+	               prefix.c_str(), loaded.c_str());
 }
 // <<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<
 
@@ -143,8 +189,16 @@ bool Locsat::setModel(const string &model) {
 	_tablePrefix = std::move(prefix);
 
 	if ( sc_locsat_setup_tttables(&_ttt, _tablePrefix.c_str(), 0) != 0 ) {
+		SEISCOMP_ERROR("LOCSAT: failed to read travel-time tables %s.*",
+		               _tablePrefix.c_str());
+		// Reset the model, otherwise a subsequent call with the same model
+		// would return true without any tables being loaded.
+		_tablePrefix = string();
+		_model = string();
 		return false;
 	}
+
+	checkTables(_ttt, _tablePrefix);
 
 	_Pindex = sc_locsat_find_phase(&_ttt, "P");
 	return true;

@@ -18,6 +18,7 @@
  ***************************************************************************/
 
 
+#define SEISCOMP_COMPONENT LibTau
 
 #include <math.h>
 #include <string.h>
@@ -25,6 +26,7 @@
 #include <stdexcept>
 
 #include <seiscomp/core/strings.h>
+#include <seiscomp/logging/log.h>
 #include <seiscomp/system/environment.h>
 #include <seiscomp/math/geo.h>
 #include <seiscomp/seismology/ttt/libtau.h>
@@ -88,7 +90,15 @@ LibTau::~LibTau() {
 
 
 bool LibTau::setModel(const std::string &model) {
-	initPath(model);
+	try {
+		initPath(model);
+	}
+	catch ( std::exception &e ) {
+		SEISCOMP_ERROR("libtau: failed to set model %s: %s",
+		               model.c_str(), e.what());
+		return false;
+	}
+
 	return true;
 }
 
@@ -202,7 +212,7 @@ TravelTimeList *LibTau::compute(double lat1, double lon1, double dep1,
                                 double lat2, double lon2, double alt2,
                                 int ellc) {
 	if ( !_initialized ) {
-		setModel("iasp91");
+		initPath("iasp91");
 	}
 
 	double delta, azi1, azi2;
@@ -255,7 +265,7 @@ TravelTime LibTau::computeFirst(double delta, double depth) {
 TravelTime LibTau::computeFirst(double lat1, double lon1, double dep1,
                                 double lat2, double lon2, double alt2,
                                 int ellc) {
-	if ( !_initialized ) setModel("iasp91");
+	if ( !_initialized ) initPath("iasp91");
 
 	double delta = Math::Geo::delta(lat1, lon1, lat2, lon2);
 
