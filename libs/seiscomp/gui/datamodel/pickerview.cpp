@@ -5788,7 +5788,8 @@ bool PickerView::addTheoreticalArrivals(RecordViewItem* item,
 		}
 		catch ( std::exception &e ) {
 			SEISCOMP_WARNING("Distance to %s.%s.%s: %s",
-			                 netCode, staCode, locCode, e.what());
+			                 netCode.c_str(), staCode.c_str(), locCode.c_str(),
+			                 e.what());
 			return false;
 		}
 
@@ -5827,8 +5828,8 @@ bool PickerView::addTheoreticalArrivals(RecordViewItem* item,
 		catch ( std::out_of_range &e ) {
 			SEISCOMP_ERROR("%s", e.what());
 			if ( edep < 0.01 ) {
-				// Fallback to compute with depth 1m.
-				SEISCOMP_WARNING("Compute travel times with depth of 10m", e.what());
+				// Fallback to compute with depth 10m.
+				SEISCOMP_WARNING("Compute travel times with depth of 10m");
 				try {
 					ttt = SC_D.ttTable->compute(elat, elon, 0.01, slat, slon, salt);
 					fallback = true;
@@ -6868,10 +6869,20 @@ void PickerView::ttTableChanged(int idx) {
 		                      tr("Error creating travel time table backend %1")
 		                      .arg(SC_D.ttInterface.c_str()));
 	}
-	else if ( !SC_D.ttTable->setModel(SC_D.ttTableName.c_str()) ) {
-		QMessageBox::critical(this, tr("Error"),
-		                      tr("Failed to set table %1")
-		                      .arg(SC_D.ttTableName.c_str()));
+	else {
+		// Exceptions must not leave the slot, otherwise the application exits
+		try {
+			if ( !SC_D.ttTable->setModel(SC_D.ttTableName.c_str()) ) {
+				QMessageBox::critical(this, tr("Error"),
+				                      tr("Failed to set table %1")
+				                      .arg(SC_D.ttTableName.c_str()));
+			}
+		}
+		catch ( std::exception &e ) {
+			QMessageBox::critical(this, tr("Error"),
+			                      tr("Failed to set table %1: %2")
+			                      .arg(SC_D.ttTableName.c_str(), e.what()));
+		}
 	}
 
 	fillTheoreticalArrivals();
